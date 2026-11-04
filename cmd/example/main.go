@@ -4,8 +4,8 @@ package main
 import (
 	"log"
 
-	booba "github.com/NimbleMarkets/go-booba"
-	"github.com/NimbleMarkets/go-booba-example/internal/model"
+	booba "nimbleterminal.dev/booba"
+	"nimbleterminal.dev/booba-example/internal/model"
 )
 
 func main() {

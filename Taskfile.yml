@@ -1,9 +1,9 @@
-# go-booba-example - Copyright (c) 2026 Neomantra Corp.
+# booba-example - Copyright (c) 2026 Neomantra Corp.
 
 version: '3'
 
 vars:
-  GOLANGCI_LINT_VERSION: v2.10.1
+  GOLANGCI_LINT_VERSION: v2.15.0
 
 tasks:
   default:
@@ -16,6 +16,36 @@ tasks:
     desc: 'Lists available tasks'
     cmds:
       - task --list-all
+
+  ci:
+    desc: 'Preflight native and WASM builds against released dependencies'
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN:
+        sh: "awk '$1 == \"go\" { print \"go\" $2; exit }' go.mod"
+    cmds:
+      - task fmt-check go-tidy-check go-verify test vet
+      - task --force build
+      - git --no-pager diff --check HEAD
+
+  fmt-check:
+    cmds:
+      - |
+        project_goroot=$(go env GOROOT)
+        files=$("$project_goroot/bin/gofmt" -l cmd internal)
+        if [ -n "$files" ]; then
+          printf '%s\n' "$files"
+          exit 1
+        fi
+
+  go-tidy-check:
+    cmds: [go mod tidy -diff]
+
+  go-verify:
+    cmds: [go mod verify]
+
+  vet:
+    cmds: [go vet -mod=readonly ./...]
 
   dev-deps:
     desc: 'Install developer dependencies'
@@ -32,7 +62,7 @@ tasks:
       - build-web
 
   test:
-    desc: 'Test go-booba-example'
+    desc: 'Test booba-example'
     deps:
       - go-test
 
@@ -68,21 +98,24 @@ tasks:
 
   go-lint:
     desc: Run golangci-lint with errcheck
+    env:
+      GOTOOLCHAIN:
+        sh: 'awk ''$1 == "go" { print "go" $2; exit }'' go.mod'
     cmds:
       - golangci-lint run --enable=errcheck --timeout=5m ./...
 
   go-test:
     desc: 'Run Go tests'
-    deps: [go-tidy]
     cmds:
-      - go test ./...
+      - go test -mod=readonly ./...
 
   build-native:
     desc: 'Build native example binary'
-    deps: [go-tidy]
     cmds:
-      - go build -o bin/example ./cmd/example/
+      - go build -mod=readonly -o bin/example ./cmd/example/
     sources:
+      - go.mod
+      - go.sum
       - cmd/example/*.go
       - internal/model/*.go
     generates:
@@ -90,10 +123,11 @@ tasks:
 
   build-native-server:
     desc: 'Build native server example binary'
-    deps: [go-tidy]
     cmds:
-      - go build -o bin/example-server ./cmd/example-server/
+      - go build -mod=readonly -o bin/example-server ./cmd/example-server/
     sources:
+      - go.mod
+      - go.sum
       - cmd/example-server/*.go
       - internal/model/*.go
     generates:
@@ -101,26 +135,28 @@ tasks:
 
   build-wasm:
     desc: 'Compile example to WASM'
-    deps: [go-tidy]
     env:
       GOOS: js
       GOARCH: wasm
     cmds:
-      - go build -o web/app.wasm ./cmd/example/
+      - go build -mod=readonly -o web/app.wasm ./cmd/example/
     sources:
+      - go.mod
+      - go.sum
       - cmd/example/*.go
       - internal/model/*.go
     generates:
       - web/app.wasm
 
   build-assets:
-    desc: 'Populate web/ with wasm_exec.js, booba/, and ghostty-web/'
+    desc: 'Populate web/ with wasm_exec.js, booba/, and ntwebterm/'
     cmds:
       - go tool booba-assets web/
     generates:
       - web/wasm_exec.js
       - web/booba/booba.js
-      - web/ghostty-web/ghostty-web.js
+      - web/ntwebterm/ntwebterm.js
+      - web/ntwebterm/ghostty-vt.wasm
 
   build-web:
     desc: 'Build WASM binary and web assets'
@@ -136,4 +172,5 @@ tasks:
       - rm -f web/app.wasm
       - rm -f web/wasm_exec.js
       - rm -rf web/booba
+      - rm -rf web/ntwebterm
       - rm -rf web/ghostty-web

@@ -13,8 +13,8 @@ import (
 	"syscall"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/NimbleMarkets/go-booba-example/internal/model"
-	boobaServe "github.com/NimbleMarkets/go-booba/serve"
+	"nimbleterminal.dev/booba-example/internal/model"
+	boobaServe "nimbleterminal.dev/booba/serve"
 )
 
 func main() {

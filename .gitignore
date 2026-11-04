@@ -6,3 +6,4 @@ web/app.wasm
 web/wasm_exec.js
 web/ghostty-web/
 web/booba/
+web/ntwebterm/
