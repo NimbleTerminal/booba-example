@@ -67,10 +67,10 @@ tasks:
       - go-test
 
   serve:
-    desc: 'Serve web/ locally on http://localhost:3000'
+    desc: 'Serve web/ locally on http://127.0.0.1:3000'
     deps: [build-web]
     cmds:
-      - npx serve web
+      - python3 -m http.server 3000 --bind 127.0.0.1 --directory web
 
   run:
     desc: 'Run native example binary'
@@ -140,18 +140,13 @@ tasks:
       GOARCH: wasm
     cmds:
       - go build -mod=readonly -o web/app.wasm ./cmd/example/
-    sources:
-      - go.mod
-      - go.sum
-      - cmd/example/*.go
-      - internal/model/*.go
     generates:
       - web/app.wasm
 
   build-assets:
     desc: 'Populate web/ with wasm_exec.js, booba/, and ntwebterm/'
     cmds:
-      - go tool booba-assets web/
+      - go tool booba-assets --no-index web/
     generates:
       - web/wasm_exec.js
       - web/booba/booba.js

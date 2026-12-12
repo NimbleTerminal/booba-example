@@ -31,10 +31,10 @@ jobs:
         env:
           GOOS: js
           GOARCH: wasm
-        run: go build -o web/app.wasm ./cmd/example/
+        run: go build -mod=readonly -o web/app.wasm ./cmd/example/
 
       - name: Set up web assets
-        run: go tool booba-assets web/
+        run: go tool booba-assets --no-index web/
 
       - uses: actions/configure-pages@v6
 
