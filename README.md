@@ -1,6 +1,6 @@
 # Booba Example
 
-[Try the checklist on GitHub Pages](https://nimbleterminal.github.io/booba-example/)
+[Try the checklist on GitHub Pages](https://nimbleterminal.github.io/booba-example/) · [Changelog](CHANGELOG.md)
 
 Run one [Bubble Tea](https://github.com/charmbracelet/bubbletea) model in a
 terminal, in the browser with WebAssembly, or on a Go server.
