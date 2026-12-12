@@ -1,128 +1,106 @@
+// Package model contains the checklist shared by all three runtimes.
 package model
 
 import (
 	"fmt"
-	"strconv"
-	"time"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
+var choices = [...]string{
+	"Plant carrots 🥕",
+	"Go to the market 🛒",
+	"Read a book 📚",
+	"See friends 👋",
+}
+
 var (
-	TitleStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("212"))
-	ItemStyle     = lipgloss.NewStyle().PaddingLeft(2)
-	SelectedStyle = lipgloss.NewStyle().PaddingLeft(2).Foreground(lipgloss.Color("170"))
-	SubtleStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
-	TickStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("79"))
+	title = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("212"))
+	done  = lipgloss.NewStyle().Foreground(lipgloss.Color("79"))
+	hint  = lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
 )
 
-type tickMsg struct{}
-
+// Model starts with an empty checklist. Each session owns its selections.
 type Model struct {
-	Choices  []string
-	Cursor   int
-	Selected map[int]struct{}
-	Ticks    int
-	Quitting bool
-	Width    int
-	Height   int
+	cursor        int
+	checked       [len(choices)]bool
+	width, height int
+	quitting      bool
 }
 
-func InitialModel() Model {
-	return Model{
-		Choices: []string{
-			"Plant carrots 🥕",
-			"Go to the market 🛒",
-			"Read a book 📚",
-			"See friends 👋",
-		},
-		Selected: make(map[int]struct{}),
-		Ticks:    30,
-	}
-}
+func (m Model) Init() tea.Cmd { return nil }
 
-func tick() tea.Cmd {
-	return tea.Tick(time.Second, func(time.Time) tea.Msg {
-		return tickMsg{}
-	})
-}
-
-func (m Model) Init() tea.Cmd {
-	return tick()
-}
+// The heading and a blank line precede the first clickable row.
+const firstRow = 2
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-
 	case tea.WindowSizeMsg:
-		m.Width = msg.Width
-		m.Height = msg.Height
-		return m, nil
+		m.width, m.height = msg.Width, msg.Height
+
+	case tea.MouseClickMsg:
+		i := msg.Y - firstRow
+		if msg.Button == tea.MouseLeft && i >= 0 && i < len(choices) {
+			m.cursor = i
+			m.checked[i] = !m.checked[i]
+		}
 
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "q", "esc", "ctrl+c":
-			m.Quitting = true
+			m.quitting = true
 			return m, tea.Quit
 		case "up", "k":
-			if m.Cursor > 0 {
-				m.Cursor--
-			}
+			m.cursor = max(0, m.cursor-1)
 		case "down", "j":
-			if m.Cursor < len(m.Choices)-1 {
-				m.Cursor++
-			}
+			m.cursor = min(len(choices)-1, m.cursor+1)
 		case "enter", "space":
-			if _, ok := m.Selected[m.Cursor]; ok {
-				delete(m.Selected, m.Cursor)
-			} else {
-				m.Selected[m.Cursor] = struct{}{}
-			}
+			m.checked[m.cursor] = !m.checked[m.cursor]
+		case "r":
+			m.checked = [len(choices)]bool{}
 		}
-
-	case tickMsg:
-		if m.Ticks <= 0 {
-			m.Quitting = true
-			return m, tea.Quit
-		}
-		m.Ticks--
-		return m, tick()
 	}
-
 	return m, nil
 }
 
 func (m Model) View() tea.View {
-	if m.Quitting {
-		return tea.NewView("\n  Bye! 👋\n\n")
+	if m.quitting {
+		return tea.NewView("Bye! 👋\n")
 	}
 
-	s := "\n"
-	s += TitleStyle.Render("What to do today?") + "\n\n"
-
-	for i, choice := range m.Choices {
+	lines := []string{title.Render("  What to do today?"), ""}
+	count := 0
+	for i, choice := range choices {
 		cursor := "  "
-		if m.Cursor == i {
+		if m.cursor == i {
 			cursor = "▸ "
 		}
-
-		checked := "○"
-		style := ItemStyle
-		if _, ok := m.Selected[i]; ok {
-			checked = "●"
-			style = SelectedStyle
+		item := "○ " + choice
+		if m.checked[i] {
+			item = done.Render("● " + choice)
+			count++
 		}
-
-		s += style.Render(fmt.Sprintf("%s%s %s", cursor, checked, choice)) + "\n"
+		lines = append(lines, "  "+cursor+item)
 	}
 
-	s += "\n"
-	s += SubtleStyle.Render("  j/k, ↑/↓: move • enter/space: select • q: quit") + "\n\n"
-	s += SubtleStyle.Render("  Time left: ") + TickStyle.Render(strconv.Itoa(m.Ticks)+"s") + "\n"
-	s += SubtleStyle.Render(fmt.Sprintf("  Size: %d x %d", m.Width, m.Height)) + "\n"
+	progress := fmt.Sprintf("  %d/%d done", count, len(choices))
+	if count == len(choices) {
+		progress = "  All done!"
+	}
+	lines = append(lines, "", done.Render(progress),
+		hint.Render("  ↑/↓ or j/k to move"),
+		hint.Render("  Enter, Space or tap to toggle"),
+		hint.Render("  r to reset • q to quit"))
+	if m.width > 0 {
+		lines = append(lines, hint.Render(fmt.Sprintf("  %d × %d", m.width, m.height)))
+	}
 
-	v := tea.NewView(s)
+	// Clip long lines so each clickable item stays on its own row.
+	screen := lipgloss.NewStyle().MaxWidth(m.width).MaxHeight(m.height)
+	v := tea.NewView(screen.Render(strings.Join(lines, "\n")))
 	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
 	return v
 }

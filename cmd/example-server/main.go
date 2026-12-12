@@ -4,9 +4,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -14,7 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"nimbleterminal.dev/booba-example/internal/model"
-	boobaServe "nimbleterminal.dev/booba/serve"
+	"nimbleterminal.dev/booba/serve"
 )
 
 func main() {
@@ -30,20 +32,20 @@ func main() {
 		log.Fatalf("invalid port %q: %v", portStr, err)
 	}
 
-	cfg := boobaServe.DefaultConfig()
+	cfg := serve.DefaultConfig()
 	cfg.Host = host
 	cfg.Port = port
 
-	srv := boobaServe.NewServer(cfg)
+	srv := serve.NewServer(cfg)
 
-	handler := func(sess boobaServe.Session) (tea.Model, []tea.ProgramOption) {
-		return model.InitialModel(), boobaServe.MakeOptions(sess)
+	handler := func(serve.Session) (tea.Model, []tea.ProgramOption) {
+		return model.Model{}, nil
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := srv.Serve(ctx, handler); err != nil {
+	if err := srv.Serve(ctx, handler); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("server error: %v", err)
 	}
 }
