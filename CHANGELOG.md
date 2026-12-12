@@ -1,6 +1,6 @@
 # Booba Example changelog
 
-## [Unreleased]
+## [0.14.0] - 2026-12-12
 
 ### Changed
 
@@ -41,5 +41,5 @@ The first tagged version used `github.com/NimbleMarkets/go-booba-example`
 and `go-booba` v0.7.0. It included a shared Bubble Tea checklist, native
 and WebAssembly builds, an HTTP/WebSocket server, and GitHub Pages deployment.
 
-[Unreleased]: https://github.com/NimbleTerminal/booba-example/compare/v0.7.0...main
+[0.14.0]: https://github.com/NimbleTerminal/booba-example/compare/v0.7.0...v0.14.0
 [0.7.0]: https://github.com/NimbleTerminal/booba-example/tree/v0.7.0
