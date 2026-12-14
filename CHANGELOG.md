@@ -1,6 +1,6 @@
 # Booba Example changelog
 
-## [0.14.0] - 2026-12-12
+## [0.14.0] - 2026-12-14
 
 ### Changed
 

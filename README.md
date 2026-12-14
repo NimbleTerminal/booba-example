@@ -8,6 +8,10 @@ terminal, in the browser with WebAssembly, or on a Go server.
 Bubble Tea v2.3.0. A checkout and Go 1.26.8 or newer are enough to build
 all three versions.
 
+Example tags match the Booba version pinned in [go.mod](go.mod). We skip
+versions when we don't publish an example, which is why `v0.14.0` follows
+`v0.7.0`.
+
 ## Run locally
 
 Start in your terminal with `go run ./cmd/example`.
