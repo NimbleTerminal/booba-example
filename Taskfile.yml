@@ -4,6 +4,7 @@ version: '3'
 
 vars:
   GOLANGCI_LINT_VERSION: v2.15.0
+  TOOLCHAIN: '{{.TOOLCHAIN | default "go"}}'
 
 tasks:
   default:
@@ -134,19 +135,29 @@ tasks:
       - bin/example-server
 
   build-wasm:
-    desc: 'Compile example to WASM'
-    env:
-      GOOS: js
-      GOARCH: wasm
+    desc: 'Compile example to WASM (TOOLCHAIN=go|tinygo)'
     cmds:
-      - go build -mod=readonly -o web/app.wasm ./cmd/example/
+      - |
+        case "{{.TOOLCHAIN}}" in
+          go)
+            GOOS=js GOARCH=wasm go build -mod=readonly -o web/app.wasm ./cmd/example/
+            ;;
+          tinygo)
+            GOTOOLCHAIN="${GOTOOLCHAIN:-$(awk '$1 == "go" { print "go" $2; exit }' go.mod)}" \
+              tinygo build -target=wasm -gc=boehm -no-debug -o web/app.wasm ./cmd/example/
+            ;;
+          *)
+            printf 'unknown TOOLCHAIN %q: expected go or tinygo\n' "{{.TOOLCHAIN}}" >&2
+            exit 2
+            ;;
+        esac
     generates:
       - web/app.wasm
 
   build-assets:
-    desc: 'Populate web/ with wasm_exec.js, booba/, and ntwebterm/'
+    desc: 'Populate web/ with wasm_exec.js, booba/, and ntwebterm/ (TOOLCHAIN=go|tinygo)'
     cmds:
-      - go tool booba-assets --no-index web/
+      - go tool booba-assets --toolchain "{{.TOOLCHAIN}}" --no-index web/
     generates:
       - web/wasm_exec.js
       - web/booba/booba.js
@@ -154,7 +165,7 @@ tasks:
       - web/ntwebterm/ghostty-vt.wasm
 
   build-web:
-    desc: 'Build WASM binary and web assets'
+    desc: 'Build WASM binary and web assets (TOOLCHAIN=go|tinygo)'
     deps:
       - build-wasm
       - build-assets

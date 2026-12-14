@@ -30,12 +30,21 @@
         try {
             const { BoobaTerminal } = await import('./booba/booba.js');
             const go = new Go();
-            // go.run resolves even when the program exits with an error.
+            const clearGoTimers = () => {
+                // Cancel pending timers before they resume an exited program (Go and TinyGo).
+                go._scheduledTimeouts?.forEach(timer => clearTimeout(timer));
+                if (go._scheduledWakeup !== undefined) {
+                    clearTimeout(go._scheduledWakeup);
+                    go._scheduledWakeup = undefined;
+                }
+            };
+            // Standard Go resolves go.run even on nonzero exit and reports the code via go.exit.
+            // TinyGo instead sets go.exited/go.exitCode on proc_exit, and leaves go.run pending
+            // when main returns asynchronously after yielding (Booba signals window.bubbletea_exited).
             let exitCode;
             go.exit = code => {
                 exitCode = code;
-                // Cancel pending timers before they resume an exited program.
-                go._scheduledTimeouts?.forEach(timer => clearTimeout(timer));
+                clearGoTimers();
             };
             const response = await fetch('./app.wasm');
             if (!response.ok) throw new Error(`app.wasm returned HTTP ${response.status}`);
@@ -43,16 +52,34 @@
 
             terminal = new BoobaTerminal('terminal');
             await terminal.init();
+            let disconnectMessage;
+            const disconnected = new Promise(resolve => {
+                terminal.onStatusChange = (state, detail) => {
+                    if (state === 'disconnected') {
+                        disconnectMessage = detail;
+                        resolve();
+                    }
+                };
+            });
+
+            window.bubbletea_exited = false;
             const finished = go.run(instance);
             // A startup failure can exit before the bridge is registered.
-            if (exitCode === undefined) {
+            if (!go.exited) {
                 terminal.connectWasm();
                 status.hidden = true;
                 terminal.focus();
+                await Promise.race([finished, disconnected]);
+            } else {
+                await finished;
             }
+            clearGoTimers();
 
-            await finished;
-            if (exitCode !== 0) throw new Error(`WASM exited with code ${exitCode}`);
+            const code = exitCode ?? (go.exited ? (go.exitCode ?? 0) : 0);
+            if (code !== 0) throw new Error(`WASM exited with code ${code}`);
+            if (!go.exited && window.bubbletea_exited !== true) {
+                throw new Error(disconnectMessage || 'WASM session disconnected unexpectedly');
+            }
             message.textContent = 'Checklist closed.';
         } catch (error) {
             console.error(error);
